@@ -25,27 +25,25 @@ function AnnotatePage() {
   const [mode, setMode] = useState<AnnotateMode>("view");
 
   return (
-    <Page title={entry.title}>
-      <div style={{ position: "relative" }}>
-        <aside className="rl-side-rail" aria-label="Annotation tools">
-          <div className="rl-side-rail-inner">
-            <Card>
-              <ToggleGroup label="Mode" value={mode} onChange={setMode} orientation="vertical">
-                {({ ToggleGroupItem }) => (
-                  <>
-                    <ToggleGroupItem value="view">View-only</ToggleGroupItem>
-                    <ToggleGroupItem value="rhyme">Rhyme structure</ToggleGroupItem>
-                    <ToggleGroupItem value="enjambment">Enjambment</ToggleGroupItem>
-                  </>
-                )}
-              </ToggleGroup>
-            </Card>
-          </div>
-        </aside>
+    <Page
+      title={entry.title}
+      sidebar={
         <Card>
-          <LyricSections sections={entry.sections} renderLine={(line) => line.text} />
+          <ToggleGroup label="Mode" value={mode} onChange={setMode} orientation="vertical">
+            {({ ToggleGroupItem }) => (
+              <>
+                <ToggleGroupItem value="view">View-only</ToggleGroupItem>
+                <ToggleGroupItem value="rhyme">Rhyme structure</ToggleGroupItem>
+                <ToggleGroupItem value="enjambment">Enjambment</ToggleGroupItem>
+              </>
+            )}
+          </ToggleGroup>
         </Card>
-      </div>
+      }
+    >
+      <Card>
+        <LyricSections sections={entry.sections} renderLine={(line) => line.text} />
+      </Card>
     </Page>
   );
 }
