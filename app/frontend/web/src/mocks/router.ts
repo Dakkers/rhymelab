@@ -18,8 +18,10 @@ import {
   contract,
   deriveEntrySummaryFields,
   initStructure,
+  lineTextAt,
   resyncStructure,
   splitSections,
+  toStoredRhymeGroup,
   type ReadLyricEntryDetailRow,
 } from "@rhymelab/api-contract";
 import type { z } from "zod";
@@ -172,6 +174,24 @@ const router = {
       }
       db.entries = db.entries.map((candidate) =>
         candidate.id === input.id ? { ...candidate, structure: input.structure } : candidate,
+      );
+    }),
+    updateLineRhyme: os.lyricEntries.updateLineRhyme.handler(({ input }) => {
+      const entry = entryOr404(input.id);
+      const quote = lineTextAt(entry.body, input.lineIndex);
+      if (quote === null) throw new ORPCError("UNPROCESSABLE_CONTENT");
+      const rhymeGroup = toStoredRhymeGroup(input.rhyme);
+      const current = entry.annotations.find((row) => row.lineIndex === input.lineIndex);
+      const others = entry.annotations.filter((row) => row.lineIndex !== input.lineIndex);
+      const enjambed = current?.enjambed ?? false;
+      const annotations =
+        rhymeGroup === null && !enjambed
+          ? others
+          : [...others, { lineIndex: input.lineIndex, quote, rhymeGroup, enjambed }].sort(
+              (a, b) => a.lineIndex - b.lineIndex,
+            );
+      db.entries = db.entries.map((candidate) =>
+        candidate.id === input.id ? { ...candidate, annotations } : candidate,
       );
     }),
     delete: os.lyricEntries.delete.handler(({ input }) => {
