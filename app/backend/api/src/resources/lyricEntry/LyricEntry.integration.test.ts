@@ -119,10 +119,96 @@ test("another user's entry is not found for read, write, and delete", async () =
         payload: { body: "mine now" },
       })
     ).statusCode,
+    (
+      await app.inject({
+        method: "PUT",
+        url: `/api/entries/${entry.id}/lines/0/rhyme`,
+        cookies,
+        payload: { rhyme: 1 },
+      })
+    ).statusCode,
     (await app.inject({ method: "DELETE", url: `/api/entries/${entry.id}`, cookies })).statusCode,
   ];
 
-  expect(statuses).toEqual([404, 404, 404]);
+  expect(statuses).toEqual([404, 404, 404, 404]);
+  expect(await prisma.lineAnnotation.count({ where: { entryId: entry.id } })).toBe(0);
   const row = await prisma.lyricEntry.findUniqueOrThrow({ where: { id: entry.id } });
   expect(row).toMatchObject({ body: "their line", deletedAt: null });
+});
+
+test("updateLineRhyme sets, marks unrhymed, and clears a line's rhyme", async () => {
+  const entry = await prisma.lyricEntry.create({
+    data: { userId: TEMP_USER_ID, kind: "poem", title: "rhyme", body: "one\ntwo\n\nthree" },
+  });
+  const cookies = { [COOKIE_NAME]: app.signCookie(COOKIE_VALUE) };
+  const put = (lineIndex: number, rhyme: number | "unrhymed" | null) =>
+    app.inject({
+      method: "PUT",
+      url: `/api/entries/${entry.id}/lines/${lineIndex}/rhyme`,
+      cookies,
+      payload: { rhyme },
+    });
+  const rows = () =>
+    prisma.lineAnnotation.findMany({
+      where: { entryId: entry.id },
+      orderBy: { lineIndex: "asc" },
+      select: { lineIndex: true, quote: true, rhymeGroup: true, enjambed: true },
+    });
+
+  expect((await put(0, 2)).statusCode).toBe(204);
+  expect((await put(3, "unrhymed")).statusCode).toBe(204);
+  expect(await rows()).toEqual([
+    { lineIndex: 0, quote: "one", rhymeGroup: 2, enjambed: false },
+    { lineIndex: 3, quote: "three", rhymeGroup: UNRHYMED_SENTINEL, enjambed: false },
+  ]);
+
+  expect((await put(0, null)).statusCode).toBe(204);
+  expect(await rows()).toEqual([
+    { lineIndex: 3, quote: "three", rhymeGroup: UNRHYMED_SENTINEL, enjambed: false },
+  ]);
+});
+
+test("updateLineRhyme keeps an enjambed line's row when its rhyme is cleared", async () => {
+  const entry = await prisma.lyricEntry.create({
+    data: {
+      userId: TEMP_USER_ID,
+      kind: "poem",
+      title: "rhyme-enjambed",
+      body: "one\ntwo",
+      annotations: { create: [{ lineIndex: 0, quote: "one", rhymeGroup: 1, enjambed: true }] },
+    },
+  });
+  const cookies = { [COOKIE_NAME]: app.signCookie(COOKIE_VALUE) };
+
+  const response = await app.inject({
+    method: "PUT",
+    url: `/api/entries/${entry.id}/lines/0/rhyme`,
+    cookies,
+    payload: { rhyme: null },
+  });
+
+  expect(response.statusCode).toBe(204);
+  expect(
+    await prisma.lineAnnotation.findMany({
+      where: { entryId: entry.id },
+      select: { lineIndex: true, rhymeGroup: true, enjambed: true },
+    }),
+  ).toEqual([{ lineIndex: 0, rhymeGroup: null, enjambed: true }]);
+});
+
+test("updateLineRhyme rejects a blank separator line and writes nothing", async () => {
+  const entry = await prisma.lyricEntry.create({
+    data: { userId: TEMP_USER_ID, kind: "poem", title: "rhyme-blank", body: "one\n\ntwo" },
+  });
+  const cookies = { [COOKIE_NAME]: app.signCookie(COOKIE_VALUE) };
+
+  const response = await app.inject({
+    method: "PUT",
+    url: `/api/entries/${entry.id}/lines/1/rhyme`,
+    cookies,
+    payload: { rhyme: 1 },
+  });
+
+  expect(response.statusCode).toBe(422);
+  expect(await prisma.lineAnnotation.count({ where: { entryId: entry.id } })).toBe(0);
 });
