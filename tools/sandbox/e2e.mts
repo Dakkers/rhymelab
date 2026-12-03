@@ -69,6 +69,8 @@ expectFlow(["foreign-entry"], "not-found");
 expectFlow(["browse", "--title", "Stopping by Woods on a Snowy Evening"], "ok");
 expectFlow(["create-entry", "--title", "e2e entry", "--body", "one\\ntwo\\n\\nthree"], "created");
 expectFlow(["edit-entry", "--last", "--structure", "verse,chorus"], "updated");
+expectFlow(["rhyme-lines", "--last", "--scheme", "AX"], "annotated");
+expectFlow(["rhyme-lines", "--last", "--scheme", "AXA"], "invalid");
 expectFlow(["delete-entry", "--last"], "deleted");
 expectFlow(["lifecycle"], "ok");
 
