@@ -8,15 +8,14 @@ import {
   ConfirmationModal,
   Drawer,
   Flex,
-  Icon,
   InlineList,
   Menu,
   Text,
   TextInput,
 } from "@saintly-software/baritone";
-import { CornerDownLeft, PenLine, Trash2 } from "lucide-react";
-import { normalizeEntryBody, type EntryLineRhyme } from "@rhymelab/api-contract";
-import { LyricSections } from "#/components/LyricSections";
+import { PenLine, Trash2 } from "lucide-react";
+import { normalizeEntryBody } from "@rhymelab/api-contract";
+import { AnnotatedLyrics } from "#/components/AnnotatedLyrics";
 import { Page } from "#/components/Page";
 import { names } from "#/lib/format";
 import { orpc, type ReadLyricEntryDetailJson } from "#/lib/orpc";
@@ -41,11 +40,7 @@ function EntryPage() {
 
   const [editingText, setEditingText] = useState(false);
 
-  const [highlightedLines, setHighlightedLines] = useState<ReadonlySet<number>>();
-
   const [overlays, setOverlays] = useState<EntryOverlay[]>([...ENTRY_OVERLAYS]);
-  const showRhymeStructure = overlays.includes("rhymeStructure");
-  const showEnjambment = overlays.includes("enjambment");
 
   const deleteEntry = useMutation(
     orpc.lyricEntries.delete.mutationOptions({
@@ -86,33 +81,10 @@ function EntryPage() {
       }
     >
       <Card>
-        <LyricSections
+        <AnnotatedLyrics
           sections={entry.sections}
-          highlightedLines={highlightedLines}
-          renderLine={({ index, text, enjambedInto }) => (
-            <>
-              {text}
-              {showEnjambment && enjambedInto !== null && (
-                <EnjambmentMark
-                  onHoverChange={(hovered) =>
-                    setHighlightedLines(hovered ? new Set([index, enjambedInto]) : undefined)
-                  }
-                />
-              )}
-            </>
-          )}
-          renderGutter={
-            showRhymeStructure
-              ? (line) => (
-                  <RhymeLetter
-                    rhyme={line.rhyme}
-                    onHoverChange={(hovered) =>
-                      setHighlightedLines(hovered ? new Set(line.rhymeLines) : undefined)
-                    }
-                  />
-                )
-              : undefined
-          }
+          showRhymeStructure={overlays.includes("rhymeStructure")}
+          showEnjambment={overlays.includes("enjambment")}
         />
       </Card>
 
@@ -134,23 +106,6 @@ function EntryPage() {
         <Text>This entry will no longer appear in your library.</Text>
       </ConfirmationModal>
     </Page>
-  );
-}
-
-function EnjambmentMark({ onHoverChange }: { onHoverChange: (hovered: boolean) => void }) {
-  return (
-    <Text
-      as="span"
-      saliency="low"
-      ml="2"
-      title="Enjambed: continues on the next line"
-      onMouseEnter={() => onHoverChange(true)}
-      onMouseLeave={() => onHoverChange(false)}
-    >
-      <Icon size="sm" label="Enjambed" style={{ verticalAlign: "middle" }}>
-        <CornerDownLeft />
-      </Icon>
-    </Text>
   );
 }
 
@@ -258,28 +213,6 @@ function EntryDetails({
         </Button>
       </Flex>
     </Card>
-  );
-}
-
-function RhymeLetter({
-  rhyme,
-  onHoverChange,
-}: {
-  rhyme: EntryLineRhyme | null;
-  onHoverChange: (hovered: boolean) => void;
-}) {
-  if (!rhyme) return <span aria-hidden>·</span>;
-  if (rhyme.unrhymed) return rhyme.letter;
-  return (
-    <Text
-      as="span"
-      saliency="mid"
-      weight="semibold"
-      onMouseEnter={() => onHoverChange(true)}
-      onMouseLeave={() => onHoverChange(false)}
-    >
-      {rhyme.letter}
-    </Text>
   );
 }
 
