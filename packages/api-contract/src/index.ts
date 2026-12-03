@@ -13,6 +13,7 @@ export const contract = {
     getItem: lyricEntries.getItem,
     updateBody: lyricEntries.updateBody,
     updateStructure: lyricEntries.updateStructure,
+    updateLineRhyme: lyricEntries.updateLineRhyme,
     delete: lyricEntries.remove,
   },
 };

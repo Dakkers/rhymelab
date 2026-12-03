@@ -36,8 +36,12 @@ and the run exits `1`. With `--json`, the hops are in `hops[]` either way.
 ```bash
 ./rhymelab-sandbox flow create-entry --title "Mine" --body 'a\nb\n\nc' --expect created
 ./rhymelab-sandbox flow edit-entry --structure verse,chorus --expect updated
+./rhymelab-sandbox flow rhyme-lines --scheme ABAX --expect annotated
 ./rhymelab-sandbox flow delete-entry --expect deleted
 ```
+
+`rhyme-lines --scheme` takes one mark per line from the top of the entry:
+letters are rhyme groups, `X` is unrhymed, and `.` clears the line.
 
 `--body` turns `\n` into newlines. `--body-file` reads a file. A blank line
 separates sections.

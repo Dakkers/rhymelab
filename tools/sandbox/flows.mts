@@ -231,6 +231,55 @@ export const FLOWS: Flow[] = [
     },
   },
   {
+    name: "rhyme-lines",
+    summary: "Set the first section's rhyme scheme line by line",
+    outcomes: ["annotated", "not-found", "invalid"],
+    uses: ["id", "last", "scheme"],
+    explain: [
+      "POST /auth/login",
+      "GET /entries/{id}",
+      "PUT /entries/{id}/lines/{lineIndex}/rhyme once per letter of --scheme (default: ABAB…)",
+      "GET /entries/{id}",
+      "Letters are groups (A=1, B=2, …), X is unrhymed, . clears the line",
+      "annotated = the scheme reads back; not-found = 404; invalid = 422",
+      "Targets --id, or --last (the default)",
+    ],
+    async run(ctx, client) {
+      await requireLogin(ctx, client);
+      const entryId = targetEntry(ctx);
+      const before = await client.request<EntryDetail>("GET", `/entries/${entryId}`);
+      if (before.status === 404) return { outcome: "not-found", data: { entryId } };
+      expectStatus(before.status, 200, "GET /entries/{id}");
+      const lineCount = before.body.sections[0]?.lines.length ?? 0;
+      const scheme = (
+        stringOpt(ctx, "scheme") ??
+        Array.from({ length: lineCount }, (_, i) => "AB"[i % 2]).join("")
+      ).toUpperCase();
+      for (const [lineIndex, mark] of [...scheme].entries()) {
+        const rhyme = mark === "X" ? "unrhymed" : mark === "." ? null : mark.charCodeAt(0) - 64;
+        const put = await client.request("PUT", `/entries/${entryId}/lines/${lineIndex}/rhyme`, {
+          body: { rhyme },
+        });
+        if (put.status === 400 || put.status === 422) {
+          return { outcome: "invalid", data: { lineIndex, error: put.body } };
+        }
+        if (put.status === 404) return { outcome: "not-found", data: { entryId } };
+        expectStatus(put.status, 204, "PUT /entries/{id}/lines/{lineIndex}/rhyme");
+      }
+      const after = await client.request<EntryDetail>("GET", `/entries/${entryId}`);
+      expectStatus(after.status, 200, "GET /entries/{id}");
+      const readBack = (after.body.sections[0]?.lines ?? [])
+        .slice(0, scheme.length)
+        .map((line) => line.rhyme?.letter ?? ".")
+        .join("");
+      if (readBack !== canonicalScheme(scheme)) {
+        throw new SandboxError(`scheme read back as ${readBack}, wrote ${scheme}`);
+      }
+      writeLastEntryId(ctx.id, entryId);
+      return { outcome: "annotated", data: { entryId, scheme: readBack } };
+    },
+  },
+  {
     name: "delete-entry",
     summary: "Delete an entry and confirm it's gone",
     outcomes: ["deleted", "not-found"],
@@ -335,6 +384,10 @@ export const FLOW_OPTIONS: Record<string, { type: "string" | "boolean"; descript
   "body-file": { type: "string", description: "create/edit-entry: read the text from a file" },
   author: { type: "string", description: "create-entry: one author" },
   structure: { type: "string", description: "edit-entry: comma-separated section types" },
+  scheme: {
+    type: "string",
+    description: "rhyme-lines: one mark per line, e.g. ABAX. (X unrhymed, . clears)",
+  },
   id: { type: "string", description: "edit/delete-entry: target entry id" },
   last: {
     type: "boolean",
@@ -358,6 +411,18 @@ function targetEntry(ctx: FlowCtx): string {
     });
   }
   return entryId;
+}
+
+/** Re-letter a scheme the way the API does: groups in order of first appearance. */
+function canonicalScheme(scheme: string): string {
+  const letters = new Map<string, string>();
+  return [...scheme]
+    .map((mark) => {
+      if (mark === "X" || mark === ".") return mark;
+      if (!letters.has(mark)) letters.set(mark, String.fromCharCode(65 + letters.size));
+      return letters.get(mark);
+    })
+    .join("");
 }
 
 function stringOpt(ctx: FlowCtx, name: string): string | undefined {

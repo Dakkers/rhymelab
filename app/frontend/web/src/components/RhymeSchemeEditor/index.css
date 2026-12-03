@@ -1,0 +1,20 @@
+.rl-paint-line {
+  all: unset;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.rl-paint-line:hover {
+  box-shadow: inset 2px 0 0 var(--rl-brand);
+}
+
+.rl-paint-line:focus-visible {
+  outline: 2px solid var(--rl-brand);
+  outline-offset: 2px;
+}
+
+.rl-brush-picker {
+  flex-wrap: wrap;
+}

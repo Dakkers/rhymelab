@@ -5,6 +5,9 @@ import {
   type LyricEntryListItem,
   type ReadLyricEntryDetailRow,
   type CreateLyricEntryInput,
+  type LineRhyme,
+  lineTextAt,
+  toStoredRhymeGroup,
   resyncStructure,
   normalizeEntryBody,
   splitSections,
@@ -211,6 +214,51 @@ export class LyricEntryController {
       where: { id },
       data: { structure },
       select: { id: true },
+    });
+  }
+
+  /**
+   * Set one line's place in the rhyme scheme, keeping its other annotations. A
+   * line left with no annotations has its row removed.
+   *
+   * @param id         The entry the line belongs to.
+   * @param lineIndex  Song-wide index of a non-blank line.
+   * @param rhyme      The line's new rhyme.
+   * @param tx         Transaction client to run the read + write on.
+   * @throws RlInvalidDataError when `lineIndex` does not name a non-blank line.
+   */
+  async updateLineRhyme(
+    id: string,
+    lineIndex: number,
+    rhyme: LineRhyme,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    const { body } = await tx.lyricEntry.findUniqueOrThrow({
+      where: { id },
+      select: { body: true },
+    });
+    const quote = lineTextAt(body, lineIndex);
+    if (quote === null) {
+      throw new RlInvalidDataError(`Line ${lineIndex} is not a non-blank line of the entry`);
+    }
+
+    const rhymeGroup = toStoredRhymeGroup(rhyme);
+    const key = { entryId_lineIndex: { entryId: id, lineIndex } };
+
+    if (rhymeGroup === null) {
+      await tx.lineAnnotation.deleteMany({ where: { entryId: id, lineIndex, enjambed: false } });
+      await tx.lineAnnotation.updateMany({
+        where: { entryId: id, lineIndex },
+        data: { rhymeGroup: null, quote },
+      });
+      return;
+    }
+
+    await tx.lineAnnotation.upsert({
+      where: key,
+      create: { entryId: id, lineIndex, quote, rhymeGroup },
+      update: { quote, rhymeGroup },
+      select: { lineIndex: true },
     });
   }
 }

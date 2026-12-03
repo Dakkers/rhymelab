@@ -41,6 +41,14 @@ export function createLyricEntryHandlers(os: ContractImplementer) {
         );
         return context.reply.status(204).send();
       }),
+    updateLineRhyme: os.lyricEntries.updateLineRhyme
+      .use(preventIdor)
+      .handler(async ({ context, input }) => {
+        await context.db.$transaction(async (tx) =>
+          context.LyricEntryController.updateLineRhyme(input.id, input.lineIndex, input.rhyme, tx),
+        );
+        return context.reply.status(204).send();
+      }),
     delete: os.lyricEntries.delete.use(preventIdor).handler(async ({ context, input }) => {
       await context.LyricEntryController.delete(input.id);
       return context.reply.status(204).send();

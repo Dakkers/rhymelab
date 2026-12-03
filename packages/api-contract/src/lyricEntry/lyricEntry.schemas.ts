@@ -49,6 +49,17 @@ export const lyricEntryListItemSchema = LyricEntryModelSchema.pick({
     ...datum,
   }));
 
+/**
+ * A line's place in the rhyme scheme, as a write names it: a song-wide group id,
+ * `"unrhymed"` for a deliberately unrhymed line, or `null` for no rhyme.
+ */
+export const lineRhymeSchema = z.union([z.number().int().min(1), z.literal("unrhymed")]).nullable();
+
+/** Map a {@link LineRhyme} to the `rhymeGroup` column's stored value. */
+export function toStoredRhymeGroup(rhyme: LineRhyme): number | null {
+  return rhyme === "unrhymed" ? UNRHYMED_SENTINEL : rhyme;
+}
+
 /** A line annotation on the wire. `rhymeGroup` is a song-wide group id, or `null`. */
 export const readLineAnnotationSchema = LineAnnotationModelSchema.pick({
   lineIndex: true,
@@ -165,6 +176,7 @@ export type LyricEntryListItem = z.infer<typeof lyricEntryListItemSchema>;
 export type ReadLyricEntryDetail = z.infer<typeof readLyricEntryDetailSchema>;
 export type { EntryLine, EntryLineRhyme, EntrySection } from "./lyricEntry.util";
 export type ReadLineAnnotation = z.infer<typeof readLineAnnotationSchema>;
+export type LineRhyme = z.infer<typeof lineRhymeSchema>;
 export type CreateLyricEntryInput = z.infer<typeof createLyricEntrySchema>;
 
 /**
