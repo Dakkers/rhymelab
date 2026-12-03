@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Card, ToggleGroup } from "@saintly-software/baritone";
+import { AnnotatedLyrics } from "#/components/AnnotatedLyrics";
 import { LyricSections } from "#/components/LyricSections";
 import { Page } from "#/components/Page";
 import { orpc } from "#/lib/orpc";
@@ -42,7 +43,11 @@ function AnnotatePage() {
       }
     >
       <Card>
-        <LyricSections sections={entry.sections} renderLine={(line) => line.text} />
+        {mode === "view" ? (
+          <AnnotatedLyrics sections={entry.sections} />
+        ) : (
+          <LyricSections sections={entry.sections} renderLine={(line) => line.text} />
+        )}
       </Card>
     </Page>
   );
