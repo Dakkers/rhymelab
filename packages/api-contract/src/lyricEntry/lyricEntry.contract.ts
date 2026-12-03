@@ -72,7 +72,7 @@ export const updateLineRhyme = oc
   .input(
     z.object({
       id: z.uuidv4(),
-      lineIndex: z.coerce.number().int().nonnegative(),
+      lineIndex: z.coerce.number<number>().int().nonnegative(),
       rhyme: lineRhymeSchema,
     }),
   )
