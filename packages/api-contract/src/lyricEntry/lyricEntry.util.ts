@@ -67,6 +67,14 @@ export function normalizeEntryBody(body: string): string {
 }
 
 /**
+ * The text of the line at a song-wide `lineIndex` of a normalized `body`, or
+ * null when that line is blank or past the end.
+ */
+export function lineTextAt(body: string, lineIndex: number): string | null {
+  return body.split("\n")[lineIndex] || null;
+}
+
+/**
  * Re-derive `structure` after `body` changes. Returns exactly
  * `splitSections(nextBody).length` labels.
  *

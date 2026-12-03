@@ -4,6 +4,7 @@ import {
   createLyricEntrySchema,
   readLyricEntryDetailSchema,
   lyricEntryListItemSchema,
+  lineRhymeSchema,
 } from "./lyricEntry.schemas";
 import { LyricEntrySectionTypeSchema } from "@rhymelab/database/schemas";
 
@@ -59,4 +60,20 @@ export const updateBody = oc
 export const updateStructure = oc
   .route({ method: "PUT", path: "/entries/{id}/structure" })
   .input(z.object({ id: z.uuidv4(), structure: z.array(LyricEntrySectionTypeSchema) }))
+  .output(z.void());
+
+/**
+ * Set one line's place in the rhyme scheme. `lineIndex` is song-wide and counts
+ * blank separator lines; it MUST name a non-blank line. The line's other
+ * annotations are kept.
+ */
+export const updateLineRhyme = oc
+  .route({ method: "PUT", path: "/entries/{id}/lines/{lineIndex}/rhyme" })
+  .input(
+    z.object({
+      id: z.uuidv4(),
+      lineIndex: z.coerce.number().int().nonnegative(),
+      rhyme: lineRhymeSchema,
+    }),
+  )
   .output(z.void());

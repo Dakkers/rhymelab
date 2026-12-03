@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildEntrySections,
   initStructure,
+  lineTextAt,
   resyncStructure,
   splitSections,
 } from "./lyricEntry.util";
@@ -223,5 +224,19 @@ describe("buildEntrySections", () => {
 
   it("returns no sections for an empty body", () => {
     expect(buildEntrySections("", [], [])).toEqual([]);
+  });
+});
+
+describe("lineTextAt", () => {
+  const body = "A1\nA2\n\nB1";
+
+  it("returns the line at a song-wide index, counting the blank separator", () => {
+    expect(lineTextAt(body, 0)).toBe("A1");
+    expect(lineTextAt(body, 3)).toBe("B1");
+  });
+
+  it("is null for a blank separator line or an index past the end", () => {
+    expect(lineTextAt(body, 2)).toBeNull();
+    expect(lineTextAt(body, 4)).toBeNull();
   });
 });
