@@ -4,14 +4,17 @@ import { useState, type ReactNode } from "react";
 import {
   Button,
   Card,
+  CheckboxGroup,
   ConfirmationModal,
   Drawer,
+  Flex,
+  Icon,
   InlineList,
   Menu,
   Text,
   TextInput,
 } from "@saintly-software/baritone";
-import { PenLine, Trash2 } from "lucide-react";
+import { CornerDownLeft, PenLine, Trash2 } from "lucide-react";
 import { normalizeEntryBody, type EntryLineRhyme } from "@rhymelab/api-contract";
 import { LyricSections } from "#/components/LyricSections";
 import { Page } from "#/components/Page";
@@ -38,6 +41,12 @@ function EntryPage() {
 
   const [editingText, setEditingText] = useState(false);
 
+  const [highlightedLines, setHighlightedLines] = useState<ReadonlySet<number>>();
+
+  const [overlays, setOverlays] = useState<EntryOverlay[]>([...ENTRY_OVERLAYS]);
+  const showRhymeStructure = overlays.includes("rhymeStructure");
+  const showEnjambment = overlays.includes("enjambment");
+
   const deleteEntry = useMutation(
     orpc.lyricEntries.delete.mutationOptions({
       onSuccess: async () => {
@@ -54,6 +63,7 @@ function EntryPage() {
     <Page
       title={entry.title}
       subtitle={byline(entry)}
+      sidebar={<EntryDetails overlays={overlays} onOverlaysChange={setOverlays} />}
       actions={
         <Menu
           trigger={<Menu.Trigger saliency="low">Actions</Menu.Trigger>}
@@ -78,8 +88,31 @@ function EntryPage() {
       <Card>
         <LyricSections
           sections={entry.sections}
-          renderLine={(line) => line.text}
-          renderGutter={(line) => <RhymeLetter rhyme={line.rhyme} />}
+          highlightedLines={highlightedLines}
+          renderLine={({ index, text, enjambedInto }) => (
+            <>
+              {text}
+              {showEnjambment && enjambedInto !== null && (
+                <EnjambmentMark
+                  onHoverChange={(hovered) =>
+                    setHighlightedLines(hovered ? new Set([index, enjambedInto]) : undefined)
+                  }
+                />
+              )}
+            </>
+          )}
+          renderGutter={
+            showRhymeStructure
+              ? (line) => (
+                  <RhymeLetter
+                    rhyme={line.rhyme}
+                    onHoverChange={(hovered) =>
+                      setHighlightedLines(hovered ? new Set(line.rhymeLines) : undefined)
+                    }
+                  />
+                )
+              : undefined
+          }
         />
       </Card>
 
@@ -101,6 +134,23 @@ function EntryPage() {
         <Text>This entry will no longer appear in your library.</Text>
       </ConfirmationModal>
     </Page>
+  );
+}
+
+function EnjambmentMark({ onHoverChange }: { onHoverChange: (hovered: boolean) => void }) {
+  return (
+    <Text
+      as="span"
+      saliency="low"
+      ml="2"
+      title="Enjambed: continues on the next line"
+      onMouseEnter={() => onHoverChange(true)}
+      onMouseLeave={() => onHoverChange(false)}
+    >
+      <Icon size="sm" label="Enjambed" style={{ verticalAlign: "middle" }}>
+        <CornerDownLeft />
+      </Icon>
+    </Text>
   );
 }
 
@@ -176,11 +226,58 @@ function EditTextDrawer({
   );
 }
 
-function RhymeLetter({ rhyme }: { rhyme: EntryLineRhyme | null }) {
+const ENTRY_OVERLAYS = ["rhymeStructure", "enjambment"] as const;
+type EntryOverlay = (typeof ENTRY_OVERLAYS)[number];
+
+function EntryDetails({
+  overlays,
+  onOverlaysChange: setOverlays,
+}: {
+  overlays: EntryOverlay[];
+  onOverlaysChange: (overlays: EntryOverlay[]) => void;
+}) {
+  const allShown = overlays.length === ENTRY_OVERLAYS.length;
+
+  return (
+    <Card>
+      <Flex direction="column" gap="3" align="start">
+        <CheckboxGroup label="Show" value={overlays} onChange={setOverlays}>
+          {({ CheckboxGroupItem }) => (
+            <>
+              <CheckboxGroupItem value="rhymeStructure">Rhyme structure</CheckboxGroupItem>
+              <CheckboxGroupItem value="enjambment">Enjambment</CheckboxGroupItem>
+            </>
+          )}
+        </CheckboxGroup>
+        <Button
+          size="sm"
+          saliency="low"
+          onClick={() => setOverlays(allShown ? [] : [...ENTRY_OVERLAYS])}
+        >
+          {allShown ? "Hide all" : "Show all"}
+        </Button>
+      </Flex>
+    </Card>
+  );
+}
+
+function RhymeLetter({
+  rhyme,
+  onHoverChange,
+}: {
+  rhyme: EntryLineRhyme | null;
+  onHoverChange: (hovered: boolean) => void;
+}) {
   if (!rhyme) return <span aria-hidden>·</span>;
   if (rhyme.unrhymed) return rhyme.letter;
   return (
-    <Text as="span" saliency="mid" weight="semibold">
+    <Text
+      as="span"
+      saliency="mid"
+      weight="semibold"
+      onMouseEnter={() => onHoverChange(true)}
+      onMouseLeave={() => onHoverChange(false)}
+    >
       {rhyme.letter}
     </Text>
   );

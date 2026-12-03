@@ -136,7 +136,13 @@ export type EntryLine = {
   index: number;
   text: string;
   rhyme: EntryLineRhyme | null;
-  enjambed: boolean;
+  /** The `index` of the line this one runs into, or null when it does not (or is the last line). */
+  enjambedInto: number | null;
+  /**
+   * The `index` of each line in this section that shares this line's rhyme group, in order.
+   * Includes this line. Empty when the line is unrhymed or has no rhyme.
+   */
+  rhymeLines: number[];
 };
 
 export type EntrySection = { type: LyricEntrySectionType; lines: EntryLine[] };
@@ -150,9 +156,11 @@ export type SectionAnnotationInput = Pick<
 /**
  * Build render-ready sections from a `body`, its `structure` and its annotations.
  *
- * Line `index` is song-wide and counts blank separator lines. Rhyme letters
+ * Line `index` is song-wide and counts blank separator lines. `enjambedInto`
+ * names the next line by `index`, across a section break if need be. Rhyme letters
  * restart at "A" in every section, in order of first appearance. Unrhymed lines
- * are "X". Annotations that do not land on a body line are dropped. Sections
+ * are "X". `rhymeLines`
+ * never crosses a section break. Annotations that do not land on a body line are dropped. Sections
  * missing a `structure` label read as the default.
  */
 export function buildEntrySections(
@@ -165,22 +173,41 @@ export function buildEntrySections(
   const types = coerceStructure(structure, sections.length);
   let cursor = 0;
 
-  return sections.map((text, sectionIndex) => {
+  const built = sections.map((text, sectionIndex) => {
     const letters = new Map<number, string>();
     const lines = text.split("\n").map((lineText, offset): EntryLine => {
       const index = cursor + offset;
       const annotation = byLine.get(index);
-      if (!annotation) return { index, text: lineText, rhyme: null, enjambed: false };
       return {
         index,
         text: lineText,
-        rhyme: toRhyme(annotation, letters),
-        enjambed: annotation.enjambed,
+        rhyme: annotation ? toRhyme(annotation, letters) : null,
+        enjambedInto: null,
+        rhymeLines: [],
       };
     });
+    assignRhymeLines(lines);
     cursor += lines.length + 1;
     return { type: types[sectionIndex], lines };
   });
+
+  const flat = built.flatMap((section) => section.lines);
+  flat.forEach((line, position) => {
+    if (byLine.get(line.index)?.enjambed) line.enjambedInto = flat[position + 1]?.index ?? null;
+  });
+  return built;
+}
+
+function assignRhymeLines(lines: EntryLine[]): void {
+  const byGroup = new Map<number, number[]>();
+  for (const line of lines) {
+    const group = line.rhyme?.group ?? null;
+    if (group === null) continue;
+    const indices = byGroup.get(group) ?? [];
+    indices.push(line.index);
+    byGroup.set(group, indices);
+    line.rhymeLines = indices;
+  }
 }
 
 function toRhyme(
